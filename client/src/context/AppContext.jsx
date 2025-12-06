@@ -1,0 +1,98 @@
+import humanizeDuration from "humanize-duration";
+import { createContext, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { dummyCourses } from "../assets/assets";
+import api from "../services/api";
+
+export const AppContext = createContext();
+
+export const AppContextProvider = (props) => {
+  const currency = import.meta.env.VITE_CURRENCY;
+  const navigate = useNavigate();
+
+  const [allCourses, setAllCourses] = useState([]);
+  const [isEducator, setIsEducator] = useState(true);
+  const [enrolledCourses, setEnrolledCourses] = useState([]);
+
+  // Fetch All Courses
+  const fetchAllCourses = async () => {
+    try {
+      const { data } = await api.get('/course/all');
+      if (data.success) {
+        setAllCourses(data.courses);
+      }
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  // Average Rating
+  const calculateRating = (course) => {
+    if (course.courseRatings.length === 0) return 0;
+
+    let total = 0;
+    course.courseRatings.forEach((r) => (total += r.rating));
+    return total / course.courseRatings.length;
+  };
+
+  // Chapter Duration
+  const calculateChapterTime = (chapter) => {
+    let time = 0;
+    chapter.chapterContent.forEach((lecture) => {
+      time += lecture.lectureDuration;
+    });
+
+    return humanizeDuration(time * 60 * 1000, { units: ["h", "m"] });
+  };
+
+  // Total Course Duration
+  const calculateCourseDuration = (course) => {
+    let time = 0;
+
+    course.courseContent.forEach((chapter) => {
+      chapter.chapterContent.forEach((lecture) => {
+        time += lecture.lectureDuration;
+      });
+    });
+
+    return humanizeDuration(time * 60 * 1000, { units: ["h", "m"] });
+  };
+
+  // Total Lectures
+  const calculateNoOfLectures = (course) => {
+    let total = 0;
+    course.courseContent.forEach((chapter) => {
+      if (Array.isArray(chapter.chapterContent)) {
+        total += chapter.chapterContent.length;
+      }
+    });
+    return total;
+  };
+
+  useEffect(() => {
+    fetchAllCourses();
+
+    // TEMP: Auto-enroll 1st course (MyEnrollments test)
+    setEnrolledCourses(dummyCourses);
+  }, []);
+
+  const value = {
+    currency,
+    allCourses,
+    navigate,
+    calculateRating,
+    isEducator,
+    setIsEducator,
+    calculateNoOfLectures,
+    calculateCourseDuration,
+    calculateChapterTime,
+    enrolledCourses,
+    setEnrolledCourses,
+  };
+
+  return (
+    <AppContext.Provider value={value}>
+      {props.children}
+    </AppContext.Provider>
+  );
+};
